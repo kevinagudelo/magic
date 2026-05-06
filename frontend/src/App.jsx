@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Pencil, Trash2 } from 'lucide-react';
 import './App.css';
 
 const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api';
@@ -16,8 +17,8 @@ function createEmptyExpense() {
     date: todayISO(),
     product: '',
     description: '',
-    quantity: 1,
-    unitCost: 0,
+    quantity: '',
+    unitCost: '',
     expenseType: '',
   };
 }
@@ -26,10 +27,45 @@ function createEmptyIncome() {
   return {
     date: todayISO(),
     product: '',
-    quantitySold: 1,
-    unitPrice: 0,
+    quantitySold: '',
+    unitPrice: '',
     paymentMethod: '',
   };
+}
+
+function validateExpenseForm(form) {
+  if (!form.date?.trim()) return 'Indica la fecha.';
+  if (!form.product?.trim()) return 'Indica el producto.';
+  if (!form.description?.trim()) return 'Indica la descripcion.';
+  if (!form.expenseType?.trim()) return 'Indica el tipo de gasto.';
+  const quantity = Number(form.quantity);
+  const unitCost = Number(form.unitCost);
+  if (form.quantity === '' || form.quantity === null || form.quantity === undefined) {
+    return 'Indica la cantidad.';
+  }
+  if (form.unitCost === '' || form.unitCost === null || form.unitCost === undefined) {
+    return 'Indica el costo unitario.';
+  }
+  if (!Number.isFinite(quantity) || quantity <= 0) return 'La cantidad debe ser mayor que cero.';
+  if (!Number.isFinite(unitCost) || unitCost <= 0) return 'El costo unitario debe ser mayor que cero.';
+  return null;
+}
+
+function validateIncomeForm(form) {
+  if (!form.date?.trim()) return 'Indica la fecha.';
+  if (!form.product?.trim()) return 'Indica el producto.';
+  if (!form.paymentMethod?.trim()) return 'Indica el metodo de pago.';
+  const qty = Number(form.quantitySold);
+  const price = Number(form.unitPrice);
+  if (form.quantitySold === '' || form.quantitySold === null || form.quantitySold === undefined) {
+    return 'Indica la cantidad vendida.';
+  }
+  if (form.unitPrice === '' || form.unitPrice === null || form.unitPrice === undefined) {
+    return 'Indica el precio unitario.';
+  }
+  if (!Number.isFinite(qty) || qty <= 0) return 'La cantidad vendida debe ser mayor que cero.';
+  if (!Number.isFinite(price) || price <= 0) return 'El precio unitario debe ser mayor que cero.';
+  return null;
 }
 
 function App() {
@@ -42,14 +78,20 @@ function App() {
   });
   const [expenseForm, setExpenseForm] = useState(createEmptyExpense);
   const [incomeForm, setIncomeForm] = useState(createEmptyIncome);
+  const [expenseEditingId, setExpenseEditingId] = useState(null);
+  const [incomeEditingId, setIncomeEditingId] = useState(null);
+  const [expenseFeedback, setExpenseFeedback] = useState('');
+  const [incomeFeedback, setIncomeFeedback] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   const money = useMemo(
     () =>
-      new Intl.NumberFormat('es-MX', {
+      new Intl.NumberFormat('es-CO', {
         style: 'currency',
-        currency: 'MXN',
+        currency: 'COP',
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 0,
       }),
     [],
   );
@@ -84,39 +126,141 @@ function App() {
     loadData();
   }, []);
 
+  function cancelExpenseEdit() {
+    setExpenseEditingId(null);
+    setExpenseForm(createEmptyExpense());
+    setExpenseFeedback('');
+  }
+
+  function startEditExpense(item) {
+    setExpenseEditingId(item.id);
+    setExpenseForm({
+      date: item.date,
+      product: item.product,
+      description: item.description,
+      quantity: item.quantity,
+      unitCost: item.unitCost,
+      expenseType: item.expenseType,
+    });
+    setExpenseFeedback('');
+  }
+
   async function submitExpense(event) {
     event.preventDefault();
+    const validationError = validateExpenseForm(expenseForm);
+    if (validationError) {
+      setExpenseFeedback(validationError);
+      return;
+    }
+    setExpenseFeedback('');
     const payload = {
-      ...expenseForm,
+      date: expenseForm.date.trim(),
+      product: expenseForm.product.trim(),
+      description: expenseForm.description.trim(),
+      expenseType: expenseForm.expenseType.trim(),
       quantity: Number(expenseForm.quantity),
       unitCost: Number(expenseForm.unitCost),
     };
 
-    await fetch(`${API_URL}/expenses`, {
-      method: 'POST',
+    const url =
+      expenseEditingId != null
+        ? `${API_URL}/expenses/${expenseEditingId}`
+        : `${API_URL}/expenses`;
+    const method = expenseEditingId != null ? 'PATCH' : 'POST';
+
+    const res = await fetch(url, {
+      method,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
 
-    setExpenseForm(createEmptyExpense());
+    if (!res.ok) {
+      setExpenseFeedback('No se pudo guardar el gasto. Intenta de nuevo.');
+      return;
+    }
+
+    cancelExpenseEdit();
     loadData();
+  }
+
+  async function removeExpense(item) {
+    if (!window.confirm(`Eliminar gasto de "${item.product}" (${item.date})?`)) return;
+    const res = await fetch(`${API_URL}/expenses/${item.id}`, { method: 'DELETE' });
+    if (!res.ok) {
+      setError('No se pudo eliminar el gasto.');
+      return;
+    }
+    if (expenseEditingId === item.id) {
+      cancelExpenseEdit();
+    }
+    loadData();
+  }
+
+  function cancelIncomeEdit() {
+    setIncomeEditingId(null);
+    setIncomeForm(createEmptyIncome());
+    setIncomeFeedback('');
+  }
+
+  function startEditIncome(item) {
+    setIncomeEditingId(item.id);
+    setIncomeForm({
+      date: item.date,
+      product: item.product,
+      quantitySold: item.quantitySold,
+      unitPrice: item.unitPrice,
+      paymentMethod: item.paymentMethod,
+    });
+    setIncomeFeedback('');
   }
 
   async function submitIncome(event) {
     event.preventDefault();
+    const validationError = validateIncomeForm(incomeForm);
+    if (validationError) {
+      setIncomeFeedback(validationError);
+      return;
+    }
+    setIncomeFeedback('');
     const payload = {
-      ...incomeForm,
+      date: incomeForm.date.trim(),
+      product: incomeForm.product.trim(),
+      paymentMethod: incomeForm.paymentMethod.trim(),
       quantitySold: Number(incomeForm.quantitySold),
       unitPrice: Number(incomeForm.unitPrice),
     };
 
-    await fetch(`${API_URL}/incomes`, {
-      method: 'POST',
+    const url =
+      incomeEditingId != null
+        ? `${API_URL}/incomes/${incomeEditingId}`
+        : `${API_URL}/incomes`;
+    const method = incomeEditingId != null ? 'PATCH' : 'POST';
+
+    const res = await fetch(url, {
+      method,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
 
-    setIncomeForm(createEmptyIncome());
+    if (!res.ok) {
+      setIncomeFeedback('No se pudo guardar el ingreso. Intenta de nuevo.');
+      return;
+    }
+
+    cancelIncomeEdit();
+    loadData();
+  }
+
+  async function removeIncome(item) {
+    if (!window.confirm(`Eliminar ingreso de "${item.product}" (${item.date})?`)) return;
+    const res = await fetch(`${API_URL}/incomes/${item.id}`, { method: 'DELETE' });
+    if (!res.ok) {
+      setError('No se pudo eliminar el ingreso.');
+      return;
+    }
+    if (incomeEditingId === item.id) {
+      cancelIncomeEdit();
+    }
     loadData();
   }
 
@@ -124,8 +268,8 @@ function App() {
     <div className="app-shell">
       <header className="app-header">
         <div className="app-header-inner">
-          <div className="logo-slot" aria-label="Espacio para logo">
-            {/* Sustituye por <img src={logo} alt="" /> cuando tengas el archivo */}
+          <div className="header-logo-wrap">
+            <img src="/logo.jpeg" alt="Magic Candle" className="app-header-logo" />
           </div>
           <div className="app-header-text">
             <span className="app-header-brand">Magic Candle</span>
@@ -136,6 +280,9 @@ function App() {
 
       <main className="container main-content">
       <h1>Control de Inventario: Gastos e Ingresos</h1>
+      <p className="form-hint currency-note">
+        Montos mostrados en pesos colombianos (COP).
+      </p>
 
       <section className="summary-grid">
         <article className="card">
@@ -156,24 +303,46 @@ function App() {
 
       <section className="forms-grid">
         <form className="card form-card" onSubmit={submitExpense}>
-          <h2>Agregar Gasto</h2>
-          <input required type="date" value={expenseForm.date} onChange={(e) => setExpenseForm({ ...expenseForm, date: e.target.value })} />
-          <input required placeholder="Producto" value={expenseForm.product} onChange={(e) => setExpenseForm({ ...expenseForm, product: e.target.value })} />
-          <input required placeholder="Descripcion" value={expenseForm.description} onChange={(e) => setExpenseForm({ ...expenseForm, description: e.target.value })} />
-          <input required min="1" type="number" placeholder="Cantidad" value={expenseForm.quantity} onChange={(e) => setExpenseForm({ ...expenseForm, quantity: e.target.value })} />
-          <input required min="0" step="0.01" type="number" placeholder="Costo unitario" value={expenseForm.unitCost} onChange={(e) => setExpenseForm({ ...expenseForm, unitCost: e.target.value })} />
-          <input required placeholder="Tipo de gasto" value={expenseForm.expenseType} onChange={(e) => setExpenseForm({ ...expenseForm, expenseType: e.target.value })} />
-          <button type="submit">Guardar gasto</button>
+          <h2>{expenseEditingId != null ? 'Editar gasto' : 'Agregar gasto'}</h2>
+          <p className="form-hint">
+            Todos los campos son obligatorios. Cantidad y costo unitario empiezan vacíos y deben ser mayores que cero.
+          </p>
+          <input type="date" value={expenseForm.date} onChange={(e) => setExpenseForm({ ...expenseForm, date: e.target.value })} />
+          <input placeholder="Producto" value={expenseForm.product} onChange={(e) => setExpenseForm({ ...expenseForm, product: e.target.value })} />
+          <input placeholder="Descripcion" value={expenseForm.description} onChange={(e) => setExpenseForm({ ...expenseForm, description: e.target.value })} />
+          <input min="0" step="any" type="number" placeholder="Cantidad" value={expenseForm.quantity} onChange={(e) => setExpenseForm({ ...expenseForm, quantity: e.target.value === '' ? '' : Number(e.target.value) })} />
+          <input min="0" step="0.01" type="number" placeholder="Costo unitario" value={expenseForm.unitCost} onChange={(e) => setExpenseForm({ ...expenseForm, unitCost: e.target.value === '' ? '' : Number(e.target.value) })} />
+          <input placeholder="Tipo de gasto" value={expenseForm.expenseType} onChange={(e) => setExpenseForm({ ...expenseForm, expenseType: e.target.value })} />
+          {expenseFeedback ? <p className="error">{expenseFeedback}</p> : null}
+          <div className="form-actions">
+            <button type="submit">{expenseEditingId != null ? 'Actualizar gasto' : 'Guardar gasto'}</button>
+            {expenseEditingId != null ? (
+              <button type="button" className="btn-secondary" onClick={cancelExpenseEdit}>
+                Cancelar edicion
+              </button>
+            ) : null}
+          </div>
         </form>
 
         <form className="card form-card" onSubmit={submitIncome}>
-          <h2>Agregar Ingreso</h2>
-          <input required type="date" value={incomeForm.date} onChange={(e) => setIncomeForm({ ...incomeForm, date: e.target.value })} />
-          <input required placeholder="Producto" value={incomeForm.product} onChange={(e) => setIncomeForm({ ...incomeForm, product: e.target.value })} />
-          <input required min="1" type="number" placeholder="Cantidad vendida" value={incomeForm.quantitySold} onChange={(e) => setIncomeForm({ ...incomeForm, quantitySold: e.target.value })} />
-          <input required min="0" step="0.01" type="number" placeholder="Precio unitario" value={incomeForm.unitPrice} onChange={(e) => setIncomeForm({ ...incomeForm, unitPrice: e.target.value })} />
-          <input required placeholder="Metodo de pago" value={incomeForm.paymentMethod} onChange={(e) => setIncomeForm({ ...incomeForm, paymentMethod: e.target.value })} />
-          <button type="submit">Guardar ingreso</button>
+          <h2>{incomeEditingId != null ? 'Editar ingreso' : 'Agregar ingreso'}</h2>
+          <p className="form-hint">
+            Todos los campos obligatorios. Cantidad vendida y precio unitario empiezan vacíos y deben ser mayores que cero.
+          </p>
+          <input type="date" value={incomeForm.date} onChange={(e) => setIncomeForm({ ...incomeForm, date: e.target.value })} />
+          <input placeholder="Producto" value={incomeForm.product} onChange={(e) => setIncomeForm({ ...incomeForm, product: e.target.value })} />
+          <input min="0" step="any" type="number" placeholder="Cantidad vendida" value={incomeForm.quantitySold} onChange={(e) => setIncomeForm({ ...incomeForm, quantitySold: e.target.value === '' ? '' : Number(e.target.value) })} />
+          <input min="0" step="0.01" type="number" placeholder="Precio unitario" value={incomeForm.unitPrice} onChange={(e) => setIncomeForm({ ...incomeForm, unitPrice: e.target.value === '' ? '' : Number(e.target.value) })} />
+          <input placeholder="Metodo de pago" value={incomeForm.paymentMethod} onChange={(e) => setIncomeForm({ ...incomeForm, paymentMethod: e.target.value })} />
+          {incomeFeedback ? <p className="error">{incomeFeedback}</p> : null}
+          <div className="form-actions">
+            <button type="submit">{incomeEditingId != null ? 'Actualizar ingreso' : 'Guardar ingreso'}</button>
+            {incomeEditingId != null ? (
+              <button type="button" className="btn-secondary" onClick={cancelIncomeEdit}>
+                Cancelar edicion
+              </button>
+            ) : null}
+          </div>
         </form>
       </section>
 
@@ -191,6 +360,7 @@ function App() {
                   <th>Costo unitario</th>
                   <th>Total</th>
                   <th>Tipo</th>
+                  <th>Acciones</th>
                 </tr>
               </thead>
               <tbody>
@@ -203,6 +373,28 @@ function App() {
                     <td>{money.format(item.unitCost)}</td>
                     <td>{money.format(item.totalCost)}</td>
                     <td>{item.expenseType}</td>
+                    <td className="table-actions-cell">
+                      <div className="table-actions">
+                        <button
+                          type="button"
+                          className="btn-icon btn-secondary"
+                          aria-label={`Editar gasto: ${item.product}`}
+                          title="Editar"
+                          onClick={() => startEditExpense(item)}
+                        >
+                          <Pencil size={14} strokeWidth={2} aria-hidden />
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-icon btn-danger"
+                          aria-label={`Eliminar gasto: ${item.product}`}
+                          title="Eliminar"
+                          onClick={() => removeExpense(item)}
+                        >
+                          <Trash2 size={14} aria-hidden />
+                        </button>
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -222,6 +414,7 @@ function App() {
                   <th>Precio unitario</th>
                   <th>Total venta</th>
                   <th>Metodo de pago</th>
+                  <th>Acciones</th>
                 </tr>
               </thead>
               <tbody>
@@ -233,6 +426,28 @@ function App() {
                     <td>{money.format(item.unitPrice)}</td>
                     <td>{money.format(item.totalSale)}</td>
                     <td>{item.paymentMethod}</td>
+                    <td className="table-actions-cell">
+                      <div className="table-actions">
+                        <button
+                          type="button"
+                          className="btn-icon btn-secondary"
+                          aria-label={`Editar ingreso: ${item.product}`}
+                          title="Editar"
+                          onClick={() => startEditIncome(item)}
+                        >
+                          <Pencil size={14} strokeWidth={2} aria-hidden />
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-icon btn-danger"
+                          aria-label={`Eliminar ingreso: ${item.product}`}
+                          title="Eliminar"
+                          onClick={() => removeIncome(item)}
+                        >
+                          <Trash2 size={14} aria-hidden />
+                        </button>
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -245,7 +460,7 @@ function App() {
       <footer className="app-footer">
         <div className="app-footer-inner">
           <p className="app-footer-copy">
-            © {new Date().getFullYear()} Magic Candle. By Kevin Agudelo .
+            © {new Date().getFullYear()} Magic Candle. ING K.
           </p>
         </div>
       </footer>

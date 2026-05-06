@@ -41,6 +41,31 @@
   border-radius: 8px;
 }
 
+.header-logo-wrap {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-height: 72px;
+}
+
+.app-header-logo {
+  display: block;
+  height: clamp(48px, 12vmin, 64px);
+  width: auto;
+  max-width: min(220px, 42vw);
+  object-fit: contain;
+  object-position: left center;
+  border-radius: 10px;
+}
+
+@media (max-width: 480px) {
+  .app-header-logo {
+    height: clamp(40px, 11vmin, 52px);
+    max-width: min(160px, 48vw);
+  }
+}
+
 .app-header-text {
   display: flex;
   flex-direction: column;
@@ -97,6 +122,7 @@
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
   gap: 16px;
   margin-bottom: 18px;
+  width: 100%;
 }
 
 .card {
@@ -104,6 +130,15 @@
   border: 1px solid #e8e3d9;
   border-radius: 12px;
   padding: 16px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.tables-grid .card {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .summary-grid .card {
@@ -142,6 +177,83 @@ button:active {
   transform: translateY(1px);
 }
 
+button.btn-secondary {
+  background: #f0ebe3;
+  color: #2c2416;
+  border-color: #d4c9b8;
+}
+
+button.btn-secondary:hover {
+  background: #e8e0d4;
+  border-color: #c9a227;
+}
+
+button.btn-danger {
+  background: #8b2942;
+  border-color: #721f36;
+  color: #fff;
+}
+
+button.btn-danger:hover {
+  background: #721f36;
+  border-color: #5c182b;
+}
+
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.table-actions-cell {
+  vertical-align: middle;
+  white-space: nowrap;
+  width: 1%;
+}
+
+.table-actions {
+  display: inline-flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+}
+
+.table-actions button:not(.btn-icon) {
+  padding: 6px 10px;
+  font-size: 13px;
+}
+
+button.btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  min-width: 1.75rem;
+  min-height: 1.75rem;
+}
+
+.table-actions button.btn-icon {
+  padding: 4px;
+}
+
+button.btn-icon svg {
+  flex-shrink: 0;
+}
+
+.form-hint {
+  font-size: 0.8rem;
+  color: #5c5346;
+  margin: -4px 0 4px;
+}
+
+.currency-note {
+  margin-top: -12px;
+  margin-bottom: 16px;
+}
+
 .error {
   color: #b42318;
   margin-bottom: 12px;
@@ -169,4 +281,84 @@ input:focus-visible,
 button:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
+}
+
+@media (max-width: 768px) {
+  .container {
+    padding: 16px 12px;
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+
+  .main-content h1 {
+    font-size: 1.35rem;
+    line-height: 1.25;
+    word-wrap: break-word;
+  }
+
+  .summary-grid,
+  .forms-grid,
+  .tables-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+
+  .summary-grid .card,
+  .forms-grid .card,
+  .tables-grid .card {
+    width: 100%;
+    max-width: 100%;
+    flex: none;
+  }
+
+  .app-header-inner {
+    padding: 12px 14px;
+    gap: 12px;
+  }
+
+  .app-footer-inner {
+    padding: 14px 14px;
+  }
+
+  table {
+    font-size: 12px;
+  }
+
+  th,
+  td {
+    padding: 8px 6px;
+  }
+
+  .form-card input {
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .form-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .form-actions button {
+    width: 100%;
+  }
+}
+
+@media (max-width: 380px) {
+  .container {
+    padding: 12px 10px;
+  }
+
+  .card {
+    padding: 12px;
+  }
+
+  .app-header-brand {
+    font-size: 1rem;
+  }
+
+  .app-header-tagline {
+    font-size: 0.8rem;
+  }
 }

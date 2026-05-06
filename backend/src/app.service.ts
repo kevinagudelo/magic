@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ExpenseEntity } from './entities/expense.entity';
@@ -39,38 +39,27 @@ export class AppService {
 
   async getExpenses(): Promise<Expense[]> {
     const rows = await this.expenseRepo.find({ order: { id: 'DESC' } });
-    return rows.map((e) => ({
-      id: e.id,
-      date: e.date,
-      product: e.product,
-      description: e.description,
-      quantity: e.quantity,
-      unitCost: e.unitCost,
-      totalCost: e.totalCost,
-      expenseType: e.expenseType,
-    }));
+    return rows.map((e) => this.mapExpense(e));
   }
 
   async getIncomes(): Promise<Income[]> {
     const rows = await this.incomeRepo.find({ order: { id: 'DESC' } });
-    return rows.map((i) => ({
-      id: i.id,
-      date: i.date,
-      product: i.product,
-      quantitySold: i.quantitySold,
-      unitPrice: i.unitPrice,
-      totalSale: i.totalSale,
-      paymentMethod: i.paymentMethod,
-    }));
+    return rows.map((i) => this.mapIncome(i));
   }
 
-  async addExpense(payload: CreateExpenseDto): Promise<Expense> {
-    const totalCost = payload.totalCost ?? payload.quantity * payload.unitCost;
-    const entity = this.expenseRepo.create({
-      ...payload,
-      totalCost,
-    });
-    const saved = await this.expenseRepo.save(entity);
+  private mapIncome(saved: IncomeEntity): Income {
+    return {
+      id: saved.id,
+      date: saved.date,
+      product: saved.product,
+      quantitySold: saved.quantitySold,
+      unitPrice: saved.unitPrice,
+      totalSale: saved.totalSale,
+      paymentMethod: saved.paymentMethod,
+    };
+  }
+
+  private mapExpense(saved: ExpenseEntity): Expense {
     return {
       id: saved.id,
       date: saved.date,
@@ -83,6 +72,40 @@ export class AppService {
     };
   }
 
+  async addExpense(payload: CreateExpenseDto): Promise<Expense> {
+    const totalCost = payload.totalCost ?? payload.quantity * payload.unitCost;
+    const entity = this.expenseRepo.create({
+      ...payload,
+      totalCost,
+    });
+    const saved = await this.expenseRepo.save(entity);
+    return this.mapExpense(saved);
+  }
+
+  async updateExpense(id: number, payload: CreateExpenseDto): Promise<Expense> {
+    const entity = await this.expenseRepo.findOne({ where: { id } });
+    if (!entity) {
+      throw new NotFoundException(`Gasto ${id} no encontrado`);
+    }
+    const totalCost = payload.totalCost ?? payload.quantity * payload.unitCost;
+    entity.date = payload.date;
+    entity.product = payload.product;
+    entity.description = payload.description;
+    entity.quantity = payload.quantity;
+    entity.unitCost = payload.unitCost;
+    entity.totalCost = totalCost;
+    entity.expenseType = payload.expenseType;
+    const saved = await this.expenseRepo.save(entity);
+    return this.mapExpense(saved);
+  }
+
+  async deleteExpense(id: number): Promise<void> {
+    const res = await this.expenseRepo.delete(id);
+    if (!res.affected) {
+      throw new NotFoundException(`Gasto ${id} no encontrado`);
+    }
+  }
+
   async addIncome(payload: CreateIncomeDto): Promise<Income> {
     const totalSale = payload.totalSale ?? payload.quantitySold * payload.unitPrice;
     const entity = this.incomeRepo.create({
@@ -90,15 +113,30 @@ export class AppService {
       totalSale,
     });
     const saved = await this.incomeRepo.save(entity);
-    return {
-      id: saved.id,
-      date: saved.date,
-      product: saved.product,
-      quantitySold: saved.quantitySold,
-      unitPrice: saved.unitPrice,
-      totalSale: saved.totalSale,
-      paymentMethod: saved.paymentMethod,
-    };
+    return this.mapIncome(saved);
+  }
+
+  async updateIncome(id: number, payload: CreateIncomeDto): Promise<Income> {
+    const entity = await this.incomeRepo.findOne({ where: { id } });
+    if (!entity) {
+      throw new NotFoundException(`Ingreso ${id} no encontrado`);
+    }
+    const totalSale = payload.totalSale ?? payload.quantitySold * payload.unitPrice;
+    entity.date = payload.date;
+    entity.product = payload.product;
+    entity.quantitySold = payload.quantitySold;
+    entity.unitPrice = payload.unitPrice;
+    entity.totalSale = totalSale;
+    entity.paymentMethod = payload.paymentMethod;
+    const saved = await this.incomeRepo.save(entity);
+    return this.mapIncome(saved);
+  }
+
+  async deleteIncome(id: number): Promise<void> {
+    const res = await this.incomeRepo.delete(id);
+    if (!res.affected) {
+      throw new NotFoundException(`Ingreso ${id} no encontrado`);
+    }
   }
 
   async getSummary() {
